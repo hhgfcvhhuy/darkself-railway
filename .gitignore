@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+sessions/
+bot_data.json*
+.darkself_logs/
+*.session
+*.session-journal
