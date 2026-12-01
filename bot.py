@@ -803,7 +803,13 @@ class ResilientClient (Client ):
         kwargs .setdefault ("sleep_threshold",30 )
         kwargs .setdefault ("max_concurrent_transmissions",1 )
         kwargs .setdefault ("workers",1 )
-        kwargs .setdefault ("skip_updates",True )
+        # skip_updates belongs to older forks, not Pyrogram 2.x.
+        # Keep the existing optimization only when the installed client supports it.
+        import inspect as _inspect
+        if "skip_updates" in _inspect.signature (Client.__init__).parameters:
+            kwargs.setdefault ("skip_updates", True)
+        else:
+            kwargs.pop ("skip_updates", None)
         kwargs .update (_darkself_optional_client_kwargs ())
         super ().__init__ (*args ,**kwargs )
         self ._darkself_invalid_session_cleanup =False 
@@ -12841,7 +12847,12 @@ async def start_bot_instance (session_string ,phone ,uid ,font ,_retry_count =0 
             if current .get ("activation_id")!=activation_id or _db_decrypt (current .get ("session_string","")or "")!=session_string :return 
         if not data_manager .data .get ("global_bot_status",True )or data_manager .is_banned (uid )or data_manager .is_invalid_session_uid (uid ):return 
         if uid not in ACTIVE_BOTS :
-            await _start_bot_instance_now (session_string ,phone ,uid ,font ,_retry_count )
+            try:
+                await _start_bot_instance_now (session_string ,phone ,uid ,font ,_retry_count )
+            except Exception:
+                # Client/handler construction happens before the inner startup try.
+                # Observe background failures instead of losing them to asyncio noise filtering.
+                logger.exception ("Self session startup failed before connection for uid=%s", uid)
         try :
             await _notify_activation_result (uid ,activation_id ,uid in ACTIVE_BOTS )
         except Exception as exc :
